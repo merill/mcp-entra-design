@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "contoso-directory": {
+      "type": "remote",
+      "url": "https://contoso-directory-mcp.azurewebsites.net/mcp",
+      "transport": "streamable-http"
+    }
+  }
+}

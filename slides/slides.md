@@ -798,12 +798,12 @@ Watch the discovery dance in real time:
 
 ```bash
 # 1. Hit MCP without auth → 401 + PRM URL in WWW-Authenticate header
-curl -v -X POST https://contoso-mcp.azurewebsites.net/mcp \
+curl -v -X POST https://contoso-directory-mcp.azurewebsites.net/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"initialize","id":1}'
 
 # 2. Fetch PRM → get authorization_servers (Entra tenant URL)
-curl -s https://contoso-mcp.azurewebsites.net/.well-known/oauth-protected-resource | jq .
+curl -s https://contoso-directory-mcp.azurewebsites.net/.well-known/oauth-protected-resource | jq .
 
 # 3. Try ASM → 404 (expected — Entra doesn't support RFC 8414)
 curl -s -o /dev/null -w "%{http_code}" \
@@ -822,22 +822,52 @@ DEMO TIME. Let me show you the actual HTTP requests. [Open terminal with pre-typ
 
 # Hosting Your MCP Server
 
-Choose your auth model first, then pick hosting:
+| Option | Role | Best For |
+|--------|------|----------|
+| **Azure API Management** | **Enterprise front door** (Recommended) | Auth policy, throttling, observability, governance |
+| **Logic Apps + API Center** | **Low-code** MCP via workflow connectors | SaaS/M365 integration, business automation |
+| **App Service + EasyAuth** | **Simple direct host**, zero auth code | Full framework control, quick setup |
+| **Azure Functions** | Backend runtime (or direct host) | Serverless, event-driven tools (`McpToolTrigger`) |
+| **Container Apps** | Backend runtime (or direct host) | Container-native, custom runtimes |
 
-| Hosting Option | Auth Model | Best For |
-|---------------|-----------|----------|
-| **App Service + EasyAuth** | EasyAuth serves PRM, validates tokens | Full framework control, zero auth code |
-| **Azure Functions** | EasyAuth + native `McpToolTrigger` | Serverless, event-driven tools |
-| **APIM** (governance) | JWT validation, rate limiting, logging | Existing REST APIs → MCP, or proxy |
-| **Container Apps** | Bring-your-own auth (or APIM front) | Container-native, custom runtimes |
+**APIM** is the best default for enterprise MCP on Azure — it fronts any backend runtime.
+**Logic Apps** shines when your tools map to **connector actions** (M365, Salesforce, ServiceNow, etc.).
+**App Service + EasyAuth** is the simplest direct-code option when you want less infrastructure.
 
-**APIM modes**: (1) REST-to-MCP — expose existing REST APIs as MCP tools, (2) MCP Proxy — add governance in front of MCP servers.
+<!-- 
+SPEAKER NOTES:
+Here's the hosting landscape. The key shift: APIM is the recommended enterprise front door for MCP on Azure. It gives you centralized auth policy, throttling, observability, and governance — and it can front any backend runtime. Your tools still execute in App Service, Functions, Container Apps, or Logic Apps behind APIM. Logic Apps is the low-code option — its strength is the massive connector ecosystem, especially for M365 and SaaS integration. App Service with EasyAuth remains the simplest direct-code option when you want zero auth code and less infrastructure. Functions and Container Apps are backend runtime choices — Functions for serverless event-driven tools, Container Apps for container-native workloads.
+-->
 
+---
+
+# APIM: Enterprise Front Door for MCP
+
+![APIM MCP PRM OAuth flow](assets/apim-mcp-prm-oauth.gif)
+
+APIM acts as both **OAuth client** (to Entra ID) and **OAuth authorization server** (for MCP clients).
 Reference: [`Azure-Samples/AI-Gateway/labs/mcp-prm-oauth`](https://github.com/Azure-Samples/AI-Gateway/tree/main/labs/mcp-prm-oauth)
 
 <!-- 
 SPEAKER NOTES:
-Now hosting. The key message: choose your auth model first — delegated, app-only, or anonymous — then pick the platform that fits. App Service with EasyAuth is the fastest path for most teams — zero auth code, PRM served automatically. Functions adds native MCP bindings with McpToolTrigger. APIM is your governance layer — it can convert existing REST APIs into MCP tools with zero MCP code, or proxy an existing MCP server to add rate limiting, logging, and centralized JWT validation. The AI-Gateway sample on GitHub shows a production-grade APIM+MCP setup with Bicep, policy.xml for JWT validation, and Container Apps for the MCP backend. Container Apps is for when you need containers but don't want Kubernetes — but no EasyAuth, so bring your own auth or put APIM in front.
+This is the AI-Gateway sample from the Azure-Samples repo. It shows a production-grade APIM setup where APIM acts as both the OAuth client connecting to Entra ID and the OAuth authorization server for MCP clients like VS Code or Copilot Studio. It handles PRM, JWT validation, rate limiting, and monitoring — all in APIM policy. The backend MCP server is a Container App. This is as close to production-grade security for MCP servers as it gets. The sample includes Bicep templates, policy.xml for JWT validation, and a Jupyter notebook walkthrough. Two modes: REST-to-MCP transforms existing API operations into MCP tools automatically, and MCP Proxy adds governance in front of an existing MCP server.
+-->
+
+---
+
+# Logic Apps: Low-Code MCP via Connectors
+
+![Logic Apps MCP architecture](assets/logic-apps-mcp-architecture.png)
+
+**Strength**: 1,400+ connectors — especially **Microsoft 365** (Outlook, Teams, SharePoint, OneDrive, Planner) plus SaaS systems (Salesforce, ServiceNow, Dynamics 365).
+
+- **Workflow-backed MCP** — each tool maps to a Logic Apps connector action
+- **Governed discovery** — register and discover MCP servers through **API Center**
+- **Preview caveats** — one connector per server, one action per tool
+
+<!-- 
+SPEAKER NOTES:
+Logic Apps gives you the low-code path to MCP. The main value prop is the connector ecosystem — over 1,400 connectors, with particularly strong coverage for Microsoft 365 services like Outlook, Teams, SharePoint, OneDrive, and Planner, plus common SaaS systems like Salesforce, ServiceNow, and Dynamics 365. You create an MCP server through the API Center portal, pick a connector, select the actions you want as tools, and it generates a Standard Logic App behind the scenes. The MCP server is registered in API Center for governed discovery. Current preview limitations: one connector per server, one action per tool, and built-in or custom connectors aren't supported yet. But for business automation teams that already use Logic Apps, this is the fastest path to exposing workflow capabilities as MCP tools.
 -->
 
 ---
@@ -845,28 +875,27 @@ Now hosting. The key message: choose your auth model first — delegated, app-on
 # Azure Hosting Platform Decision
 
 ```
-Do you have an existing REST API to expose?
-├── Yes ─▶ Azure API Management (REST-to-MCP, zero code)
-└── No
-    Do you need serverless / event-driven?
-    ├── Yes ─▶ Azure Functions (native McpToolTrigger bindings)
-    └── No
-        Do you need full framework control?
-        ├── Yes ─▶ Azure App Service (EasyAuth + PRM, any framework)
-        └── No
-            Do you need container-native deployment?
-            └── Yes ─▶ Azure Container Apps (bring-your-own auth or APIM)
+Building an enterprise MCP server on Azure?
+├── Need governance, auth policy, throttling, observability?
+│   └── Yes ─▶ Azure API Management (front door + backend runtime)
+├── Need low-code / connector-driven SaaS + M365 tools?
+│   └── Yes ─▶ Logic Apps + API Center (workflow-backed MCP)
+├── Need simplest direct-code setup with zero auth code?
+│   └── Yes ─▶ App Service + EasyAuth (PRM served automatically)
+├── Need serverless / event-driven?
+│   └── Yes ─▶ Azure Functions (McpToolTrigger or behind APIM)
+└── Need container-native?
+    └── Yes ─▶ Container Apps (behind APIM or bring-your-own auth)
 ```
 
-| | Functions | App Service | APIM | Container Apps |
-|-|-----------|-------------|------|----------------|
-| **EasyAuth + PRM** | Yes | Yes | N/A (own auth) | No |
-| **Native MCP** | `McpToolTrigger` | Any framework | REST-to-MCP | Any image |
-| **Cold starts** | Yes (consumption) | No | No | Yes (consumption) |
+| | APIM | Logic Apps | App Service | Functions | Container Apps |
+|-|------|-----------|-------------|-----------|----------------|
+| **EasyAuth + PRM** | N/A | N/A | Yes | Yes | No |
+| **Native MCP** | REST-to-MCP | Connector actions | Any framework | `McpToolTrigger` | Any image |
 
 <!-- 
 SPEAKER NOTES:
-Quick decision framework. Most of you will end up on App Service or Functions. Functions is great for simple, event-driven tools with the native McpToolTrigger binding. App Service gives you full framework control — FastAPI, Express, ASP.NET. APIM is for existing REST APIs. Container Apps is for when you need containers but don't want Kubernetes — but note it doesn't have EasyAuth, so you'll need to bring your own auth or put APIM in front.
+Here's the decision framework. Start at the top: if you need enterprise governance — auth policy, throttling, observability — APIM is your front door. Behind it, pick your backend runtime based on execution model. If you're a business automation team with connector-driven workflows, Logic Apps plus API Center gets you there with zero server code. If you want the simplest direct-code setup, App Service with EasyAuth gives you PRM automatically with zero auth code in your app. Functions for serverless event-driven tools. Container Apps for container-native workloads — but remember, no EasyAuth, so put APIM in front or bring your own auth.
 -->
 
 ---
@@ -1007,14 +1036,15 @@ Here's your compliance checklist. If you use EasyAuth with PRM, most of these ar
 1. **Choose auth model first** — stdio or remote? Delegated or app-only? Auth drives everything.
 2. **MCP auth spec aligns well with Entra** — PRM + OIDC fallback + pre-registered apps works.
 3. **Graph MCP Server is the reference architecture** — delegated-only, MCP.* scopes, admin trust, zero secrets.
-4. **EasyAuth + PRM is the fastest path** — zero auth code, four settings, any framework.
-5. **Agent ID for autonomous agents** — `ServiceIdentity` with lifecycle, sponsors, audit. Prefer over embedded secrets.
-6. **The 4 critical settings** — `runtimeVersion: "~2"` | `Return401` | `PRM_DEFAULT_WITH_SCOPES` | `allowedClientApplications`
-7. **Never forward tokens** — always use OBO for downstream API calls.
+4. **APIM is the default Azure front door for enterprise MCP** — auth policy, throttling, observability, governance.
+5. **Logic Apps for low-code MCP** — 1,400+ connectors, especially strong for M365 and SaaS integration.
+6. **EasyAuth + PRM for simplest direct setup** — zero auth code, four settings, any framework.
+7. **Agent ID for autonomous agents** — `ServiceIdentity` with lifecycle, sponsors, audit.
+8. **Never forward tokens** — always use OBO for downstream API calls.
 
 <!-- 
 SPEAKER NOTES:
-Seven takeaways. The most important shift from earlier versions of this talk: start with auth. Choose your auth model — delegated or app-only, stdio or remote — before you pick a hosting platform. The Graph MCP Server is your reference architecture — study it, then replicate the pattern for your own APIs. EasyAuth plus PRM gives you enterprise auth with zero auth code. Get the four critical settings right. Agent ID is the future for autonomous agents. And never forward tokens.
+Eight takeaways. Start with auth — choose your auth model before you pick a hosting platform. The Graph MCP Server is your reference architecture. For hosting, APIM is the recommended enterprise front door — it gives you centralized auth, throttling, and observability. Logic Apps is the low-code path when your tools map to connector actions, especially for M365 and SaaS integration. EasyAuth plus PRM remains the simplest direct-code option. Agent ID is the future for autonomous agents. And never forward tokens.
 -->
 
 ---
@@ -1029,6 +1059,7 @@ Seven takeaways. The most important shift from earlier versions of this talk: st
 | **EasyAuth + MCP** | `learn.microsoft.com/azure/app-service/configure-authentication-mcp` |
 | **Functions MCP** | `learn.microsoft.com/azure/azure-functions/functions-mcp-tutorial` |
 | **APIM MCP** | `learn.microsoft.com/azure/api-management/mcp-server-overview` |
+| **Logic Apps MCP** | `learn.microsoft.com/azure/logic-apps/create-mcp-server-api-center` |
 | **Entra Agent ID** | `learn.microsoft.com/graph/api/resources/agentidentity` |
 | **Foundry MCP Auth** | `learn.microsoft.com/azure/foundry/agents/how-to/mcp-authentication` |
 | **AI-Gateway APIM+MCP** | `github.com/Azure-Samples/AI-Gateway/tree/main/labs/mcp-prm-oauth` |

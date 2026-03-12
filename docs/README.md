@@ -13,8 +13,8 @@
 | 4 | [04-entra-agent-id.md](04-entra-agent-id.md) | Entra Agent ID: ServiceIdentity principal, blueprint-instance model, lifecycle | — |
 | 5 | [05-pattern-graph-mcp.md](05-pattern-graph-mcp.md) | Pattern 1: Microsoft Graph MCP Server — delegated-only, admin-provisioned | 8 min |
 | 6 | [06-pattern-easyauth-prm.md](06-pattern-easyauth-prm.md) | Pattern 2: Build your own MCP server with EasyAuth + PRM | 8 min |
-| 7 | [07-pattern-apim-gateway.md](07-pattern-apim-gateway.md) | Pattern 3: Azure API Management as MCP gateway | 5 min |
-| 8 | [08-hosting-platforms.md](08-hosting-platforms.md) | Azure hosting platform comparison (Functions, App Service, APIM, Container Apps) | — |
+| 7 | [07-pattern-apim-gateway.md](07-pattern-apim-gateway.md) | Azure API Management: Enterprise front door for MCP | 5 min |
+| 8 | [08-hosting-platforms.md](08-hosting-platforms.md) | Azure hosting platform comparison (APIM, Logic Apps, App Service, Functions, Container Apps) | — |
 | 9 | [09-agent-platforms.md](09-agent-platforms.md) | Agent platform comparison (AI Foundry, Copilot Studio, Agent 365) | 6 min |
 | 10 | [10-consent-patterns.md](10-consent-patterns.md) | Consent patterns: admin vs user, delegated vs app-only, preauthorization | — |
 | 11 | [11-auditability.md](11-auditability.md) | Auditability: Graph activity logs, Sentinel, OpenTelemetry, Defender | — |

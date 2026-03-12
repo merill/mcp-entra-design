@@ -1,13 +1,22 @@
 # 8. Azure Hosting Platform Comparison
 
+## Recommended Architecture
+
+**Azure API Management** is the recommended default for enterprise MCP on Azure. It provides centralized auth policy, throttling, observability, and governance — and fronts any backend runtime.
+
+For simpler or internal-only scenarios, **App Service + EasyAuth** is the fastest direct-code option with zero auth code.
+
+For low-code connector-driven workflows, **Logic Apps + API Center** is the best option.
+
 ## Platform Matrix
 
-| Platform | MCP Support | Auth Model | Best For | Languages |
-|----------|-------------|------------|----------|-----------|
-| **Azure Functions** | Native bindings (`McpToolTrigger`) | EasyAuth v2 + PRM | Event-driven, serverless MCP tools | C#, Java, TypeScript, Python |
-| **Azure App Service** | Any framework (FastMCP, etc.) | EasyAuth v2 + PRM | Full-framework MCP servers, complex logic | Any (Python, Node.js, .NET, Java) |
-| **Azure API Management** | REST-to-MCP + MCP proxy | JWT validation, subscription keys, credential manager | API gateway, centralized governance | N/A (config-only) |
-| **Azure Container Apps** | Run any MCP server image | Bring-your-own auth | Containerized MCP servers, microservices | Any |
+| Platform | Role | MCP Support | Auth Model | Best For |
+|----------|------|-------------|------------|----------|
+| **Azure API Management** | **Enterprise front door** (Recommended) | REST-to-MCP + MCP proxy | JWT validation, subscription keys, credential manager | Centralized governance, auth, throttling, observability |
+| **Logic Apps + API Center** | **Low-code** | Connector-action-backed tools | Entra via API Center | SaaS/M365 integration, business automation |
+| **Azure App Service** | Simple direct host / backend runtime | Any framework (FastMCP, etc.) | EasyAuth v2 + PRM | Full-framework MCP servers, quick setup |
+| **Azure Functions** | Backend runtime / direct host | Native bindings (`McpToolTrigger`) | EasyAuth v2 + PRM | Event-driven, serverless MCP tools |
+| **Azure Container Apps** | Backend runtime | Run any MCP server image | Bring-your-own auth | Containerized MCP servers, microservices |
 
 ## Azure Functions
 
@@ -143,9 +152,45 @@ az webapp config appsettings set \
 
 See [07-pattern-apim-gateway.md](07-pattern-apim-gateway.md) for full details.
 
-**Summary**: APIM adds a governance layer on top of any MCP server or REST API. Two modes:
-1. REST-to-MCP: Transform API operations into MCP tools automatically
-2. MCP Proxy: Add auth, rate limiting, and monitoring to existing MCP servers
+**Summary**: APIM is the **recommended enterprise front door** for MCP on Azure. Two built-in modes:
+1. **REST-to-MCP**: Transform API operations into MCP tools automatically
+2. **MCP Proxy**: Add auth, rate limiting, and monitoring in front of existing MCP servers
+
+APIM fronts any backend runtime — App Service, Functions, Container Apps, or Logic Apps.
+
+## Logic Apps + API Center
+
+### Overview
+
+Logic Apps provides a **low-code path** to MCP server creation. Tools map to **connector actions** in Standard Logic Apps, and the MCP server is registered and discoverable through **Azure API Center**.
+
+### Strength: Connector Ecosystem
+
+The main value proposition is Logic Apps' massive connector catalog — **1,400+ connectors**, with particularly strong coverage for:
+
+- **Microsoft 365**: Outlook, Teams, SharePoint, OneDrive, Planner, Excel
+- **Dynamics 365**: Sales, Customer Service, Finance
+- **Common SaaS**: Salesforce, ServiceNow, SAP, Slack, Jira
+- **Data**: SQL Server, Cosmos DB, Dataverse, Azure Blob Storage
+
+### How It Works
+
+1. Open your API Center resource in the Azure portal
+2. Under **Discovery > MCP**, select the Logic Apps tile
+3. Pick a connector and select the actions you want as MCP tools
+4. Configure tool descriptions and parameter sources (model-provided vs user-provided)
+5. Register — API Center creates the MCP server backed by a Standard Logic App
+
+### Preview Limitations
+
+- One connector per MCP server
+- One action per tool
+- Built-in service provider-based connectors and custom connectors not yet supported
+- Standard Logic Apps only (Consumption plan not supported)
+
+### Reference
+
+- [Create MCP Servers Based on Workflows — Azure Logic Apps](https://learn.microsoft.com/azure/logic-apps/create-mcp-server-api-center)
 
 ## Azure Container Apps
 
@@ -174,20 +219,22 @@ Container Apps has a **dynamic sessions** feature for sandboxed code execution. 
 ## Decision Framework
 
 ```
-Do you have an existing REST API to expose?
-  └── Yes → Azure API Management (REST-to-MCP)
-  └── No ↓
+Building an enterprise MCP server on Azure?
 
-Do you need serverless / event-driven?
-  └── Yes → Azure Functions (native MCP bindings)
-  └── No ↓
+Need governance, auth policy, throttling, observability?
+  └── Yes → Azure API Management (enterprise front door + backend runtime)
 
-Do you need full framework control?
-  └── Yes → Azure App Service
-  └── No ↓
+Need low-code / connector-driven SaaS + M365 tools?
+  └── Yes → Logic Apps + API Center (workflow-backed MCP)
 
-Do you need container-native deployment?
-  └── Yes → Azure Container Apps
+Need simplest direct-code setup with zero auth code?
+  └── Yes → App Service + EasyAuth (PRM served automatically)
+
+Need serverless / event-driven?
+  └── Yes → Azure Functions (McpToolTrigger or behind APIM)
+
+Need container-native deployment?
+  └── Yes → Azure Container Apps (behind APIM or bring-your-own auth)
 ```
 
 ## Cost Comparison (Rough Estimates)
@@ -200,3 +247,4 @@ Do you need container-native deployment?
 | APIM (Developer) | ~$50/month | Good for dev/test |
 | APIM (Basic) | ~$155/month | Production, no VNet |
 | Container Apps (Consumption) | ~$0/month (free tier) | Pay-per-use, similar to Functions |
+| Logic Apps (Standard) | ~$0.000025/action | Pay-per-action, plus hosting plan |

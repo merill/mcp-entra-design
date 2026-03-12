@@ -1,13 +1,15 @@
-# 7. Pattern 3: Azure API Management as MCP Gateway
+# 7. Azure API Management: Enterprise Front Door for MCP
 
 ## Overview
 
-Azure API Management (APIM) can serve as an MCP gateway in two distinct modes:
+Azure API Management (APIM) is the **recommended default** for hosting and governing MCP servers on Azure. It provides centralized auth policy, throttling, observability, and governance — and can front any backend runtime (App Service, Functions, Container Apps, Logic Apps).
+
+APIM supports two built-in MCP modes:
 
 1. **REST-to-MCP**: Turn any existing REST API into an MCP server (zero MCP server code)
 2. **MCP Proxy**: Place APIM in front of an existing MCP server for auth, rate limiting, and monitoring
 
-This is the "zero-code" or "low-code" pattern for enterprises that already have REST APIs and want to expose them to AI agents via MCP.
+For simpler scenarios where enterprise governance is not needed, **App Service + EasyAuth** remains a valid direct-host option with zero auth code.
 
 ## Mode 1: REST API as MCP Server
 
@@ -189,16 +191,19 @@ MCP server features are available across all APIM tiers:
 
 ## When to Use APIM vs Direct Hosting
 
+APIM is the **default recommendation** for enterprise MCP on Azure. Direct hosting (App Service + EasyAuth, Functions) is appropriate for simpler or internal-only scenarios.
+
 | Scenario | Use APIM | Use Direct (App Service/Functions) |
 |----------|----------|-----------------------------------|
+| Enterprise MCP with governance needs | **Yes (default)** | No |
 | Existing REST APIs to expose as MCP | Yes | No |
 | Centralized auth for multiple MCP servers | Yes | No |
 | Rate limiting required | Yes | Implement yourself |
 | Multiple backends behind one MCP endpoint | Yes | Complex |
-| Simple single MCP server | Overhead | Yes |
-| Complex tool logic with state | Possible but awkward | Yes |
-| Need EasyAuth + PRM | N/A (APIM has own auth) | Yes |
+| Simple single MCP server, low governance | Possible but overhead | **Yes** |
+| Quick prototype / dev-test | Possible | **Yes** |
+| Need EasyAuth + PRM (zero auth code) | N/A (APIM has own auth) | Yes |
 
 ## Key Takeaway
 
-> **APIM is the governance layer for MCP.** Use it when you need centralized auth, rate limiting, monitoring, or when you want to expose existing REST APIs as MCP tools without writing MCP server code. It's especially powerful in enterprises with many MCP servers — APIM + API Center becomes the enterprise MCP registry and gateway.
+> **APIM is the best default way to expose and govern MCP on Azure.** It provides centralized auth, rate limiting, monitoring, and controlled product exposure. Your tools still execute in a backend runtime (App Service, Functions, Container Apps, Logic Apps) — APIM is the enterprise front door. For simpler scenarios, App Service + EasyAuth remains the fastest direct-code path.

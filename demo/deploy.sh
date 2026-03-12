@@ -27,7 +27,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 RESOURCE_GROUP="${RESOURCE_GROUP:-mcp-demo-rg}"
 APP_NAME="${APP_NAME:-contoso-directory-mcp}"
-LOCATION="${LOCATION:-eastus2}"
+LOCATION="${LOCATION:-centralus}"
 SKU="${SKU:-B1}"                     # B1 is fine for demo; use P1V2+ for production
 NODE_VERSION="22-lts"
 
@@ -108,32 +108,50 @@ az ad app update --id "$APP_ID" \
 # ---------------------------------------------------------------------------
 echo "==> Adding user_impersonation scope..."
 SCOPE_ID=$(python3 -c "import uuid; print(uuid.uuid4())")
-az ad app update --id "$APP_ID" \
-  --set "api.oauth2PermissionScopes=[{
-    \"id\": \"$SCOPE_ID\",
-    \"adminConsentDisplayName\": \"Access MCP tools on behalf of user\",
-    \"adminConsentDescription\": \"Allows the application to access Contoso Directory MCP tools on behalf of the signed-in user\",
-    \"userConsentDisplayName\": \"Access MCP tools\",
-    \"userConsentDescription\": \"Allows the app to access Contoso Directory MCP tools on your behalf\",
-    \"isEnabled\": true,
-    \"type\": \"User\",
-    \"value\": \"user_impersonation\"
-  }]"
+
+# Get the app's object ID (needed for Graph REST calls)
+APP_OBJECT_ID=$(az ad app show --id "$APP_ID" --query id -o tsv)
+
+# Use Microsoft Graph REST API directly — the az ad app update --set
+# approach fails when the 'api' property hasn't been initialized yet
+az rest \
+  --method PATCH \
+  --url "https://graph.microsoft.com/v1.0/applications/$APP_OBJECT_ID" \
+  --headers "Content-Type=application/json" \
+  --body "{
+    \"api\": {
+      \"oauth2PermissionScopes\": [{
+        \"id\": \"$SCOPE_ID\",
+        \"adminConsentDisplayName\": \"Access MCP tools on behalf of user\",
+        \"adminConsentDescription\": \"Allows the application to access Contoso Directory MCP tools on behalf of the signed-in user\",
+        \"userConsentDisplayName\": \"Access MCP tools\",
+        \"userConsentDescription\": \"Allows the app to access Contoso Directory MCP tools on your behalf\",
+        \"isEnabled\": true,
+        \"type\": \"User\",
+        \"value\": \"user_impersonation\"
+      }]
+    }
+  }"
 
 # ---------------------------------------------------------------------------
 # Step 5: Add MCP.Access app role (for agent identity / client_credentials)
 # ---------------------------------------------------------------------------
 echo "==> Adding MCP.Access app role..."
 ROLE_ID=$(python3 -c "import uuid; print(uuid.uuid4())")
-az ad app update --id "$APP_ID" \
-  --app-roles "[{
-    \"id\": \"$ROLE_ID\",
-    \"displayName\": \"MCP Access\",
-    \"value\": \"MCP.Access\",
-    \"allowedMemberTypes\": [\"Application\"],
-    \"description\": \"Allows agents to call MCP tools using client_credentials flow\",
-    \"isEnabled\": true
-  }]"
+az rest \
+  --method PATCH \
+  --url "https://graph.microsoft.com/v1.0/applications/$APP_OBJECT_ID" \
+  --headers "Content-Type=application/json" \
+  --body "{
+    \"appRoles\": [{
+      \"id\": \"$ROLE_ID\",
+      \"displayName\": \"MCP Access\",
+      \"value\": \"MCP.Access\",
+      \"allowedMemberTypes\": [\"Application\"],
+      \"description\": \"Allows agents to call MCP tools using client_credentials flow\",
+      \"isEnabled\": true
+    }]
+  }"
 
 # ---------------------------------------------------------------------------
 # Step 6: Create service principal for the app
@@ -148,24 +166,6 @@ echo "  Service Principal ID: $SP_ID"
 # ---------------------------------------------------------------------------
 echo "==> Configuring EasyAuth v2..."
 
-# Enable authentication
-az webapp auth update \
-  --name "$APP_NAME" \
-  --resource-group "$RESOURCE_GROUP" \
-  --enabled true \
-  --runtime-version "~2" \
-  --unauthenticated-client-action Return401 \
-  --output none
-
-# Configure the Microsoft (Entra ID) identity provider
-az webapp auth microsoft update \
-  --name "$APP_NAME" \
-  --resource-group "$RESOURCE_GROUP" \
-  --client-id "$APP_ID" \
-  --issuer "https://login.microsoftonline.com/${TENANT_ID}/v2.0" \
-  --allowed-audiences "api://$APP_ID" \
-  --output none
-
 # Build the allowed client applications list
 ALLOWED_CLIENTS="[\"$VSCODE_CLIENT_ID\""
 for cid in $EXTRA_CLIENT_IDS; do
@@ -175,22 +175,43 @@ ALLOWED_CLIENTS="$ALLOWED_CLIENTS]"
 
 echo "  Allowed clients: $ALLOWED_CLIENTS"
 
-# Update the auth config to include allowedClientApplications
-# (This requires the REST API since az webapp auth doesn't expose this directly)
-AUTH_SETTINGS=$(az rest \
-  --method GET \
-  --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP_NAME/config/authsettingsV2?api-version=2023-12-01")
-
-UPDATED_SETTINGS=$(echo "$AUTH_SETTINGS" | jq \
-  --argjson clients "$ALLOWED_CLIENTS" \
-  '.properties.identityProviders.azureActiveDirectory.validation.allowedClientApplications = $clients |
-   .properties.globalValidation.unauthenticatedClientAction = "Return401" |
-   .properties.platform.runtimeVersion = "~2"')
+# Use the ARM REST API directly to write the full authsettingsV2 config.
+# This avoids issues with the az webapp auth CLI (v1/v2 conflicts, missing
+# flags, extension requirements) by writing the complete config in one shot.
+SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+AUTH_URL="https://management.azure.com/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP_NAME/config/authsettingsV2?api-version=2023-12-01"
 
 az rest \
   --method PUT \
-  --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP_NAME/config/authsettingsV2?api-version=2023-12-01" \
-  --body "$UPDATED_SETTINGS" \
+  --url "$AUTH_URL" \
+  --body "$(cat <<EOFAUTH
+{
+  "properties": {
+    "platform": {
+      "enabled": true,
+      "runtimeVersion": "~2"
+    },
+    "globalValidation": {
+      "unauthenticatedClientAction": "Return401",
+      "requireAuthentication": true
+    },
+    "identityProviders": {
+      "azureActiveDirectory": {
+        "enabled": true,
+        "registration": {
+          "clientId": "$APP_ID",
+          "openIdIssuer": "https://login.microsoftonline.com/$TENANT_ID/v2.0"
+        },
+        "validation": {
+          "allowedAudiences": ["api://$APP_ID"],
+          "allowedClientApplications": $ALLOWED_CLIENTS
+        }
+      }
+    }
+  }
+}
+EOFAUTH
+  )" \
   --output none
 
 # ---------------------------------------------------------------------------

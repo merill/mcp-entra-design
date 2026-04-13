@@ -1,0 +1,9 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e8f0fe', 'primaryTextColor': '#1a1a2e', 'primaryBorderColor': '#4285f4', 'lineColor': '#5f6368', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '16px' }}}%%
+graph LR
+    L1["<b>Layer 1: Transport Auth</b>\n<i>How does the caller authenticate\nTO the MCP server?</i>\n\nstdio: N/A - no network boundary\nremote: OAuth 2.0 / API key / anonymous"]
+    L2["<b>Layer 2: Downstream Auth</b>\n<i>How does the MCP server authenticate\nto BACKEND resources?</i>\n\nToken exchange · Workload identity\nStored secret · Host credential reuse · None"]
+
+    L1 -->|"then"| L2
+
+    style L1 fill:#e8f0fe,stroke:#4285f4,stroke-width:2px,color:#1a1a2e
+    style L2 fill:#fef7e0,stroke:#f9ab00,stroke-width:2px,color:#1a1a2e

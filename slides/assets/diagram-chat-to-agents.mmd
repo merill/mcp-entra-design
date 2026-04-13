@@ -1,0 +1,29 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e8f0fe', 'primaryTextColor': '#1a1a2e', 'primaryBorderColor': '#4285f4', 'lineColor': '#5f6368', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '18px' }}}%%
+
+graph TB
+    subgraph left["&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Chat AI · 2023&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
+        A["You ask a question"]
+        B["LLM gives an answer"]
+        C["You do the work"]
+        A --> B --> C
+    end
+
+    subgraph right["&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Agentic AI · now&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
+        D["You describe a task"]
+        E["Agent plans work"]
+        F["Tools do the work"]
+        G["MCP servers · CLI · APIs"]
+        D --> E --> F --> G
+    end
+
+    left --- right
+
+    style left fill:#fce8e6,stroke:#d93025,stroke-width:2px,color:#1a1a2e
+    style right fill:#e6f4ea,stroke:#1e8e3e,stroke-width:2px,color:#1a1a2e
+    style A fill:#fff,stroke:#d93025,stroke-width:1px
+    style B fill:#fff,stroke:#d93025,stroke-width:1px
+    style C fill:#fce8e6,stroke:#d93025,stroke-width:2px,stroke-dasharray: 5 5
+    style D fill:#fff,stroke:#1e8e3e,stroke-width:1px
+    style E fill:#fff,stroke:#1e8e3e,stroke-width:1px
+    style F fill:#c8e6c9,stroke:#1e8e3e,stroke-width:2px
+    style G fill:#e8f0fe,stroke:#4285f4,stroke-width:1px

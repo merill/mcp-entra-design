@@ -1,0 +1,28 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#e8f0fe', 'actorBorder': '#4285f4', 'actorTextColor': '#1a1a2e', 'signalColor': '#5f6368', 'signalTextColor': '#1a1a2e', 'labelBoxBkgColor': '#fef7e0', 'labelBoxBorderColor': '#f9ab00', 'labelTextColor': '#1a1a2e', 'noteBkgColor': '#e6f4ea', 'noteBorderColor': '#1e8e3e', 'noteTextColor': '#1a1a2e', 'activationBkgColor': '#e8f0fe', 'activationBorderColor': '#4285f4', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '14px' }}}%%
+sequenceDiagram
+    participant C as MCP Client
+    participant S as MCP Server
+    participant IdP as Identity Provider
+
+    C->>S: POST /mcp (no token)
+    S-->>C: 401 + PRM URL in WWW-Authenticate
+
+    C->>S: GET /.well-known/oauth-protected-resource
+    S-->>C: PRM JSON (authorization_servers)
+
+    C->>IdP: GET /.well-known/oauth-authorization-server
+    IdP-->>C: ASM JSON (or 404)
+
+    Note over C,IdP: If 404, fallback to OIDC discovery
+    C->>IdP: GET /.well-known/openid-configuration
+    IdP-->>C: OIDC metadata
+
+    Note over C,IdP: Client registration:<br/>pre-registered / CIMD / DCR
+
+    C->>IdP: Authorization (PKCE + resource)
+    IdP-->>C: Authorization code
+    C->>IdP: POST /token (code + verifier)
+    IdP-->>C: access_token
+
+    C->>S: POST /mcp + Bearer token
+    S-->>C: MCP response

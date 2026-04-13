@@ -1,0 +1,19 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e8f0fe', 'primaryTextColor': '#1a1a2e', 'primaryBorderColor': '#4285f4', 'lineColor': '#5f6368', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '16px' }}}%%
+graph LR
+    subgraph human["Human Caller · delegated"]
+        direction LR
+        U["User"] --> H["Host / IDE"] --> M1["MCP Server"]
+    end
+
+    subgraph agent["Agent Caller · autonomous"]
+        direction LR
+        A["Agent"] -->|"client_credentials\nor token exchange"| M2["MCP Server"]
+    end
+
+    style human fill:#e8f0fe,stroke:#4285f4,stroke-width:2px
+    style agent fill:#fef7e0,stroke:#f9ab00,stroke-width:2px
+    style U fill:#fff,stroke:#4285f4,stroke-width:1px
+    style H fill:#fff,stroke:#4285f4,stroke-width:1px
+    style M1 fill:#c8e6f4,stroke:#4285f4,stroke-width:2px
+    style A fill:#fff,stroke:#f9ab00,stroke-width:1px
+    style M2 fill:#fef7e0,stroke:#f9ab00,stroke-width:2px

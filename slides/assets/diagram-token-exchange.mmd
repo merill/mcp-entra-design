@@ -1,0 +1,20 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#e8f0fe', 'actorBorder': '#4285f4', 'actorTextColor': '#1a1a2e', 'signalColor': '#5f6368', 'signalTextColor': '#1a1a2e', 'noteBkgColor': '#fce8e6', 'noteBorderColor': '#d93025', 'noteTextColor': '#1a1a2e', 'activationBkgColor': '#e8f0fe', 'activationBorderColor': '#4285f4', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '14px' }}}%%
+sequenceDiagram
+    participant C as MCP Client
+    participant S as MCP Server
+    participant IdP as Identity Provider
+    participant API as Downstream API
+
+    C->>S: Request + Token T1 (aud: MCP)
+    activate S
+
+    S->>IdP: Token exchange: T1 → T2
+    IdP-->>S: Token T2 (aud: API)
+
+    S->>API: Call with T2
+    API-->>S: Response
+
+    S-->>C: MCP response
+    deactivate S
+
+    Note over C,API: NEVER forward T1 to the API.<br/>Tokens are audience-bound.<br/>Forwarding = confused deputy vulnerability.

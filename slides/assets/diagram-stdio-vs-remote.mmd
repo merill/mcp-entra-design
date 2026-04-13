@@ -1,0 +1,23 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e8f0fe', 'primaryTextColor': '#1a1a2e', 'primaryBorderColor': '#4285f4', 'lineColor': '#5f6368', 'fontFamily': 'Trebuchet MS, Arial, Helvetica, sans-serif', 'fontSize': '18px' }}}%%
+graph TB
+    subgraph stdio["&nbsp;&nbsp;&nbsp;stdio · local · No transport auth&nbsp;&nbsp;&nbsp;"]
+        direction TB
+        SC["MCP Client\n(IDE / Agent)"]
+        SS["MCP Server\n(child process)"]
+        SC -->|"stdin / stdout"| SS
+    end
+
+    subgraph remote["&nbsp;&nbsp;&nbsp;Streamable HTTP · remote · Auth REQUIRED&nbsp;&nbsp;&nbsp;"]
+        direction TB
+        RC["MCP Client\n(IDE / Agent)"]
+        RS["MCP Server\n(cloud)"]
+        RC -->|"HTTPS + Bearer token"| RS
+        RS -->|"MCP response"| RC
+    end
+
+    style stdio fill:#e6f4ea,stroke:#1e8e3e,stroke-width:2px,color:#1a1a2e
+    style remote fill:#fce8e6,stroke:#d93025,stroke-width:2px,color:#1a1a2e
+    style SC fill:#fff,stroke:#1e8e3e,stroke-width:1px
+    style SS fill:#c8e6c9,stroke:#1e8e3e,stroke-width:2px
+    style RC fill:#fff,stroke:#d93025,stroke-width:1px
+    style RS fill:#ffcdd2,stroke:#d93025,stroke-width:2px
